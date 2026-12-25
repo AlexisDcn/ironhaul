@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Ironhaul</title>
+<!-- Page qui porte le jeu. Modèle rempli par Godot ({"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":6046132,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4}), puis par tools/web/site.py (noms à empreinte, images, numéro de fabrication). -->
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="description" content="Un train blindé, un monde à traverser.">
+<meta name="theme-color" content="#14131f">
+<meta name="format-detection" content="telephone=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Ironhaul">
+<!-- Pas black-translucent : sous iOS 26, il peut laisser une bande vide en bas de l'écran. -->
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<style>
+:root { --top: env(safe-area-inset-top, 0px); --bottom: env(safe-area-inset-bottom, 0px); --left: env(safe-area-inset-left, 0px); --right: env(safe-area-inset-right, 0px); }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+html, body {
+	position: fixed; inset: 0; margin: 0; padding: 0; overflow: hidden; overscroll-behavior: none; touch-action: none;
+	background: #14131f; color: #e8e2d0; font: 16px/1.4 -apple-system, "Segoe UI", Roboto, sans-serif;
+	-webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-text-size-adjust: 100%;
+}
+canvas { display: block; outline: none; touch-action: none; }
+p { margin: 0; }
+button {
+	display: block; width: 100%; min-height: 52px; padding: 0 6px 4px; border: 8px solid; border-image: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABwAAAAcCAYAAAByDd+UAAAAWklEQVR42mNggAI2br7/tMQM6IBuFqJLhHetpyrGsHjALIQp0PeKoypGt3jgLVS28KAqHrVw1MJRC0ctHLVwOFpIKzzwFgrLqdEUD7yFtLKYYKuN5hYO+5Y3ADuE9bUVAgIcAAAAAElFTkSuQmCC) 8 fill / 16px;
+	image-rendering: pixelated; background: none; color: #e8e2d0; font-family: inherit; font-size: 17px; font-weight: 600; line-height: 1.2;
+	touch-action: manipulation; cursor: pointer;
+}
+button.gold { border-image-source: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABwAAAAcCAYAAAByDd+UAAAAWklEQVR42mNggAJ+Htb/tMQM6IBuFqJL7JnjSVWMYfGAWQhTkBqiTlWMbvHAW+hrL0dVPGrhqIWjFo5aOGrhcLSQVnjgLdRUEqApHngLaWUxwVYbzS0c9i1vAPgaCxy81qQ6AAAAAElFTkSuQmCC); }
+button.dim { border-image-source: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABwAAAAcCAYAAAByDd+UAAAAWklEQVR42mNggAIuLs7/tMQM6IBuFqJLtDSUURVjWDxgFsIUuLvaUxWjWzzwFpqZGFAVj1o4auGohaMWjlo4HC2kFR54C2VlpGiKB95CWllMsNVGcwuHfcsbAGNS2e1inILUAAAAAElFTkSuQmCC); }
+button:active { filter: brightness(1.25); }
+button:disabled { opacity: 0.5; }
+.frame { border: 14px solid; border-image: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAAn0lEQVR42u3aPQqAIACGYfeCpmhpDtq6RtAcDR2gi7R1gG7SGl2sQHIxpCnz5xW+SUWfxeVTiHskaXb6FKEPbwH6RD9OTucBCQagFlR143TyopQJH3Dsm8y8rDK2L2o6Px6A2th2g4xtgOn8eAC8QgAAAAAAAAAAAAAAAAAAAAAAAAAAAKAfoB+gH6Af4BX6GqCiFria16beOwC/VX4GXB6wXTTutm78AAAAAElFTkSuQmCC) 14 fill / 28px; image-rendering: pixelated; }
+.full { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; text-align: center;
+	padding: calc(12px + var(--top)) calc(12px + var(--right)) calc(12px + var(--bottom)) calc(12px + var(--left)); }
+#probe { position: fixed; visibility: hidden; pointer-events: none; padding: var(--top) var(--right) var(--bottom) var(--left); }
+
+#load { z-index: 10; background: #6b3a3c url(data:image/png;base64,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) 85% top / cover no-repeat; image-rendering: pixelated; }
+#load img { image-rendering: pixelated; }
+#logo { width: 192px; height: 192px; border: 4px solid #0f0d13; }
+#words { display: flex; flex-direction: column; align-items: center; gap: 16px; max-width: 100%; }
+#name { width: 276px; height: 72px; }
+#bar { width: 276px; height: 24px; padding: 4px; background: #0f0d13; border: 4px solid #4b5058; }
+#fill { height: 100%; width: 0; background: #d9a441; box-shadow: inset 0 4px #f0c75e; }
+#stage { min-height: 1.4em; text-shadow: 0 2px #0f0d13; }
+#trouble { max-width: 420px; padding: 10px; display: flex; flex-direction: column; gap: 10px; }
+
+#tip { position: fixed; z-index: 20; left: calc(8px + var(--left)); right: calc(8px + var(--right)); top: calc(8px + var(--top)); max-width: 600px; margin: auto;
+	padding: 6px 6px 6px 10px; display: flex; gap: 8px; align-items: flex-start; font-size: 14px; line-height: 1.35; }
+#tip button { flex: none; width: 44px; min-height: 44px; padding: 0 0 4px; }
+
+#sheet { z-index: 30; background: rgba(10, 9, 16, 0.8); overflow-y: auto; touch-action: pan-y; justify-content: flex-start; }
+#sheet > div { width: 100%; max-width: 420px; margin: auto; padding: 10px; display: grid; gap: 10px; }
+#sheet h2 { margin: 0; color: #f0c75e; font-size: 20px; line-height: 1.2; }
+#sheet .note { color: #f0c75e; min-height: 1.4em; }
+#sheet textarea { width: 100%; height: 110px; padding: 8px; border: 2px solid #4b5058; border-radius: 0; background: #0f0d13; color: #e8e2d0;
+	font: 16px/1.3 ui-monospace, monospace; resize: none; touch-action: pan-y; -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+
+/* Téléphone couché : 330 à 400 de haut, tout se range en largeur. */
+@media (orientation: landscape) and (max-height: 520px) {
+	#load { flex-direction: row; gap: 28px; }
+	#logo { width: 180px; height: 180px; }
+	#sheet > div { max-width: 640px; grid-template-columns: 1fr 1fr; gap: 8px 12px; }
+	#sheet h2, #sheet p:not(.note), #sheet textarea { grid-column: 1 / -1; }
+	#sheet .note { align-self: center; }
+	#sheet textarea { height: 64px; }
+}
+
+#turn { z-index: 40; background: #14131f; font-size: 18px; }
+#turn p { max-width: 320px; }
+#turn small { color: #a9a497; font-size: 15px; }
+#turn i { width: 44px; height: 76px; margin-bottom: 16px; border: 6px solid #d9a441; background: #23262c; animation: turn 2.4s steps(6) infinite; }
+@keyframes turn { 0%, 20% { transform: rotate(0); } 70%, 100% { transform: rotate(90deg); } }
+</style>
+
+</head>
+<body>
+<canvas id="canvas"></canvas>
+<div id="probe"></div>
+
+<div id="load" class="full">
+	<img id="logo" src="icon-192.png" alt="">
+	<div id="words">
+		<img id="name" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAC4AAAAMCAYAAAAd3Y8KAAAAmUlEQVR42u1VQQqAMAzbB8SD//O7fscfKBMqIawl6/AgrFC2hZqFtMxSZszQ4jz2y5LPhnm1hnFNhI/yvLEu20NQVyuse0sk8PCWgEiIx9MlvOVGj4MZ4SN4UdrInYgc5IuYR8GHhfP4KMT2jTISn44KkqrEGQfTwqOWoXh01BuhjIMKf/Olw7bZmV8d3GNtVN+LR/ycv/7/3OqhvP5R1uF7AAAAAElFTkSuQmCC" alt="Ironhaul">
+		<div id="bar" role="progressbar" aria-label="Chargement" aria-valuemin="0" aria-valuemax="100"><div id="fill"></div></div>
+		<p id="stage" aria-live="polite">Chargement…</p>
+		<div id="trouble" class="frame" role="alert" hidden></div>
+	</div>
+</div>
+<noscript><div class="full" style="z-index:50;background:#14131f">Ironhaul a besoin de JavaScript. Activez-le dans les réglages du navigateur, puis rechargez la page.</div></noscript>
+
+<div id="tip" class="frame" hidden>
+	<p>Pour jouer en plein écran : touchez <b>Partager</b> (parfois rangé sous <b>•••</b>), puis <b>« Sur l'écran d'accueil »</b>.
+	Commencez votre partie depuis l'icône : la sauvegarde reste avec elle, pas avec cette page.</p>
+	<button class="dim" aria-label="Fermer ce conseil">✕</button>
+</div>
+
+<div id="sheet" class="full" hidden></div>
+<div id="turn" class="full" hidden><i></i><p>Tournez votre téléphone à l'horizontale.</p><p><small>Rien ne bouge ? Le verrouillage de l'orientation est activé dans le centre de contrôle.</small></p></div>
+
+<script>
+'use strict';
+(() => {
+const CONFIG = {"args": [], "canvasResizePolicy": 2, "emscriptenPoolSize": 8, "ensureCrossOriginIsolationHeaders": true, "executable": "moteur-a618834b0ba6", "experimentalVK": false, "fileSizes": {"jeu-035a6cf2f102.pck": 6046132, "moteur-a618834b0ba6.wasm": 32012415}, "focusCanvas": true, "gdextensionLibs": [], "godotPoolSize": 4, "mainPack": "jeu-035a6cf2f102.pck"};
+const BUILD = '3fbeb86d6fe3';
+const $ = (id) => document.getElementById(id);
+const canvas = $('canvas');
+const sheet = $('sheet');
+const root = new URL('./', location.href.split(/[?#]/)[0]).href;
+const coarse = matchMedia('(pointer: coarse)').matches;
+// Même définition que Phone.detect dans le jeu.
+const phone = coarse && Math.min(screen.width, screen.height) < 600;
+const framed = window.top !== window;
+const installed = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+// Le stockage peut être interdit (navigation privée, cadre d'un autre site) : jamais bloquant.
+const memory = (store, key, value) => {
+	try { return value === undefined ? window[store].getItem(key) : window[store].setItem(key, value); } catch (e) { return null; }
+};
+
+// --- Gestes du navigateur qui gêneraient le jeu ---
+for (const name of ['gesturestart', 'gesturechange', 'dblclick']) {
+	document.addEventListener(name, (e) => e.preventDefault(), { passive: false });
+}
+document.addEventListener('contextmenu', (e) => { if (e.target.tagName !== 'TEXTAREA') e.preventDefault(); });
+
+// --- Son : iOS coupe le contexte audio quand on quitte la page, et ne le rend pas toujours ---
+const audio = [];
+for (const name of ['AudioContext', 'webkitAudioContext']) {
+	const Native = window[name];
+	if (!Native) continue;
+	window[name] = class extends Native {
+		constructor(...args) { super(...args); audio.push(this); }
+	};
+}
+const wakeAudio = () => {
+	if (document.hidden) return;
+	for (const ctx of audio) {
+		if (ctx.state !== 'running' && ctx.state !== 'closed') ctx.resume().catch(() => {});
+	}
+};
+document.addEventListener('visibilitychange', wakeAudio);
+window.addEventListener('pageshow', wakeAudio);
+window.addEventListener('focus', wakeAudio);
+for (const name of ['touchend', 'pointerup', 'keydown']) window.addEventListener(name, wakeAudio, { capture: true, passive: true });
+
+// --- Image perdue (iOS reprend la mémoire graphique) : on relance la page, la partie est enregistrée à chaque action ---
+let lost = false;
+const revive = () => {
+	if (!lost || document.hidden) return;
+	lost = false;
+	const recent = (memory('sessionStorage', 'ironhaul.relances') || '').split(',').filter((t) => t && Date.now() - t < 120000);
+	if (recent.length >= 2) {
+		fail("L'affichage s'est arrêté plusieurs fois de suite. Fermez d'autres applications, puis réessayez. Votre partie est enregistrée.");
+		return;
+	}
+	memory('sessionStorage', 'ironhaul.relances', recent.concat(Date.now()).join(','));
+	// Le temps que la dernière sauvegarde finisse de s'écrire.
+	setTimeout(() => location.reload(), 600);
+};
+// Posé avant Godot, qui sinon ouvrirait une alerte en anglais.
+canvas.addEventListener('webglcontextlost', (e) => {
+	e.preventDefault();
+	e.stopImmediatePropagation();
+	lost = true;
+	revive();
+});
+document.addEventListener('visibilitychange', revive);
+
+// --- Sens du téléphone ---
+// Godot lit la taille dans innerWidth et innerHeight à chaque image. `pretend` lui en montre une autre un moment, `real` donne la vraie.
+const own = ['innerWidth', 'innerHeight'].map((name) => Object.getOwnPropertyDescriptor(window, name));
+const real = () => own.every((d) => d && d.get) ? own.map((d) => d.get.call(window)) : [innerWidth, innerHeight];
+const pretend = (size) => {
+	if (!own.every((d) => d && d.get && d.configurable)) return;
+	['innerWidth', 'innerHeight'].forEach((name, i) => Object.defineProperty(window, name, size ? { configurable: true, get: () => size[i] } : own[i]));
+};
+let way = '';
+const checkWay = () => {
+	const [w, h] = real();
+	$('turn').hidden = !(phone && way === 'paysage' && h > w);
+};
+
+/** Bandes à laisser libres autour de l'écran, en pixels du canevas : "haut,bas,gauche,droite". */
+const edges = () => {
+	const s = getComputedStyle($('probe'));
+	return [s.paddingTop, s.paddingBottom, s.paddingLeft, s.paddingRight].map((v) => Math.round((parseFloat(v) || 0) * devicePixelRatio)).join(',');
+};
+/** Dernières bandes lues par le jeu. */
+let given = null;
+
+// Après une rotation, iOS peut donner les nouvelles bandes plus tard que la taille, et Godot ne surveille que la taille. Quand tout est
+// stable et que le jeu a lu des bandes périmées, la hauteur perd un point pendant un instant. Le jeu attend 250 ms de calme
+// (App._resized), il ne se refait donc qu'une fois.
+const nudge = () => {
+	const [w, h] = real();
+	pretend([w, h - 1]);
+	setTimeout(() => { if (sheet.hidden) pretend(null); }, 100);
+};
+let settling = 0;
+const settled = () => {
+	checkWay();
+	clearInterval(settling);
+	const state = () => [...real(), edges()].join();
+	let last = state();
+	let calm = performance.now();
+	const start = calm;
+	settling = setInterval(() => {
+		const now = performance.now();
+		if (state() !== last) {
+			last = state();
+			calm = now;
+			checkWay();
+		}
+		// Les bandes d'iOS arrivent parfois une demi-seconde après la taille.
+		if (now - calm < 700 && now - start < 4000) return;
+		clearInterval(settling);
+		if (given !== null && given !== edges() && sheet.hidden) nudge();
+	}, 100);
+};
+if (phone) {
+	window.addEventListener('resize', settled);
+	window.addEventListener('orientationchange', settled);
+	document.addEventListener('visibilitychange', settled);
+}
+
+// --- Conseil d'installation, dans le navigateur d'un iPhone seulement ---
+const tip = $('tip');
+if (/iPhone|iPod/.test(navigator.userAgent) && !installed && !framed && !memory('localStorage', 'ironhaul.conseil')) tip.hidden = false;
+tip.querySelector('button').addEventListener('click', () => {
+	tip.hidden = true;
+	memory('localStorage', 'ironhaul.conseil', 'vu');
+});
+
+// --- Fenêtres de sauvegarde. iOS n'ouvre le partage et le choix d'un fichier que depuis un vrai appui sur la page. ---
+let closeSheet = () => {};
+
+/** Ouvre une fenêtre. `closed` est appelé une fois, à la fermeture. */
+const openSheet = (title, text, closed) => {
+	closeSheet();
+	const box = document.createElement('div');
+	box.className = 'frame';
+	const add = (tag, words, kind = '') => {
+		const e = document.createElement(tag);
+		e.textContent = words;
+		e.className = kind;
+		box.append(e);
+		return e;
+	};
+	add('h2', title);
+	add('p', text);
+	// L'appui qui a ouvert la fenêtre ne doit pas toucher un de ses boutons.
+	const born = performance.now();
+	const button = (words, kind, act) => {
+		const b = add('button', words, kind);
+		b.addEventListener('click', () => { if (performance.now() - born > 300) act(b); });
+		return b;
+	};
+	const note = document.createElement('p');
+	note.className = 'note';
+	note.setAttribute('role', 'status');
+	const close = () => {
+		closeSheet = () => {};
+		sheet.hidden = true;
+		sheet.replaceChildren();
+		canvas.focus();
+		closed();
+		if (phone) {
+			pretend(null);
+			settled();
+		}
+	};
+	closeSheet = close;
+	sheet.replaceChildren(box);
+	// Tourner le téléphone referait l'écran du jeu, qui oublierait ce qu'il attend : il ne voit la nouvelle taille qu'à la fermeture.
+	if (phone) pretend(real());
+	sheet.hidden = false;
+	return { box, add, button, note, close, say: (words) => { note.textContent = words; } };
+};
+
+const download = (file) => {
+	const a = document.createElement('a');
+	a.href = URL.createObjectURL(file);
+	a.download = file.name;
+	document.body.append(a);
+	a.click();
+	a.remove();
+	setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+};
+
+const copy = async (text) => {
+	try {
+		await navigator.clipboard.writeText(text);
+		return true;
+	} catch (e) { /* page sans https, ou refus */ }
+	const area = document.createElement('textarea');
+	area.value = text;
+	area.readOnly = true;
+	sheet.append(area);
+	area.focus();
+	area.setSelectionRange(0, text.length);
+	let done = false;
+	try { done = document.execCommand('copy'); } catch (e) { /* refus */ }
+	area.remove();
+	return done;
+};
+
+window.ironhaul = {
+	/** Vrai si le jeu doit passer par les fenêtres ci-dessous. */
+	touch: coarse,
+
+	edges() {
+		given = edges();
+		return given;
+	},
+
+	/** "paysage" : demande de coucher le téléphone quand il est debout. "" : les deux sens conviennent. */
+	need(wanted) {
+		way = wanted;
+		checkWay();
+	},
+
+	/** Garder un texte. `done` reçoit ce qui s'est passé, ou "" si rien n'a été gardé. */
+	share(name, text, done) {
+		let result = '';
+		const s = openSheet('Garder une copie', 'Avec ce fichier ou ce code, vous retrouvez votre progression sur un autre appareil.', () => done(result));
+		const kept = (words) => { result = words; s.say(words); };
+		s.button('Enregistrer ou envoyer le fichier', 'gold', async (b) => {
+			const file = new File([text], name, { type: 'application/octet-stream' });
+			if (!(navigator.canShare && navigator.canShare({ files: [file] }))) {
+				download(file);
+				kept('Fichier envoyé dans vos téléchargements.');
+				return;
+			}
+			b.disabled = true;
+			try {
+				await navigator.share({ files: [file] });
+				kept('Fichier transmis.');
+			} catch (e) {
+				// AbortError : le joueur a refermé le partage.
+				if (e.name !== 'AbortError') s.say("Le partage n'a pas fonctionné. Essayez « Copier le code ».");
+			}
+			b.disabled = false;
+		});
+		s.button('Copier le code', '', async () => {
+			if (await copy(text)) kept('Code copié. Collez-le dans une note ou un message à vous-même.');
+			else s.say('La copie a été refusée. Essayez le fichier.');
+		});
+		s.button('Fermer', 'dim', s.close);
+		s.box.append(s.note);
+	},
+
+	/** Lire un texte gardé. `done` le reçoit ; rien n'est appelé si le joueur renonce. */
+	pick(most, done) {
+		let found = null;
+		const s = openSheet('Charger une copie', "Rien n'est remplacé sans votre accord.", () => { if (found !== null) done(found); });
+		const take = (text) => {
+			if (text.length > most || !/^[\s\uFEFF\u200B]*IRONHAUL-/.test(text)) {
+				s.say("Ce n'est pas une copie d'Ironhaul, ou il en manque le début.");
+				return;
+			}
+			found = text;
+			s.close();
+		};
+		const input = document.createElement('input');
+		input.type = 'file';
+		input.hidden = true;
+		input.addEventListener('change', async () => {
+			const file = input.files[0];
+			if (!file) return;
+			try {
+				take(file.size <= most ? await file.text() : '');
+			} catch (e) {
+				s.say("Ce fichier n'a pas pu être lu.");
+			}
+			input.value = '';
+		});
+		s.box.append(input);
+		const choose = s.button('Choisir un fichier', 'gold', () => input.click());
+		const paste = s.button('Coller le code', '', () => {
+			paste.hidden = choose.hidden = true;
+			area.hidden = read.hidden = go.hidden = false;
+			// Sur un téléphone, le clavier cacherait tout : il ne vient que si l'on touche le cadre.
+			if (!phone) area.focus();
+		});
+		const area = s.add('textarea', '');
+		area.placeholder = 'IRONHAUL-…';
+		area.setAttribute('aria-label', 'Code à coller');
+		for (const [k, v] of [['autocomplete', 'off'], ['autocorrect', 'off'], ['autocapitalize', 'off'], ['spellcheck', 'false']]) area.setAttribute(k, v);
+		// Godot écoute aussi le collage sur toute la page.
+		area.addEventListener('paste', (e) => e.stopPropagation());
+		const read = s.button('Prendre dans le presse-papiers', '', async () => {
+			try {
+				area.value = await navigator.clipboard.readText();
+				s.say(area.value ? 'Code collé.' : 'Le presse-papiers est vide.');
+			} catch (e) {
+				s.say('Appuyez longuement dans le cadre, puis sur Coller.');
+			}
+		});
+		const go = s.button('Charger ce code', 'gold', () => take(area.value));
+		area.hidden = read.hidden = go.hidden = true;
+		s.button('Annuler', 'dim', s.close);
+		s.box.append(s.note);
+	},
+};
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSheet(); });
+
+// --- Chargement ---
+let started = false;
+let failed = false;
+let loaded = false;
+let moved = performance.now();
+let watch = 0;
+
+const fail = async (words, retry = true) => {
+	if (failed) return;
+	failed = true;
+	clearInterval(watch);
+	$('load').hidden = false;
+	tip.hidden = true;
+	$('bar').hidden = $('stage').hidden = true;
+	const box = $('trouble');
+	box.hidden = false;
+	const p = document.createElement('p');
+	p.textContent = words;
+	box.replaceChildren(p);
+	const button = (label, kind, act) => {
+		const b = document.createElement('button');
+		b.textContent = label;
+		b.className = kind;
+		b.addEventListener('click', act);
+		box.append(b);
+	};
+	if (!retry) return;
+	button('Réessayer', 'gold', () => location.replace(root));
+	const old = await otherVersion();
+	if (old && !started) button("Jouer la version déjà sur l'appareil", '', () => location.replace(`${root}?version=${old}`));
+};
+
+/** Version complète gardée par sw.js, différente de celle-ci. */
+const otherVersion = async () => {
+	try {
+		if (!navigator.serviceWorker.controller) return '';
+		const keys = await (await caches.open(`ironhaul ${root}`)).keys();
+		return keys.map((k) => k.url.split('/version/')[1]).find((b) => b && b !== BUILD) || '';
+	} catch (e) {
+		return '';
+	}
+};
+
+const DOWNLOAD = "Le téléchargement du jeu n'a pas abouti. Vérifiez votre connexion, puis réessayez.";
+const START = "Le jeu n'a pas pu démarrer. Fermez d'autres onglets ou applications, puis réessayez.";
+const broken = (e) => {
+	console.error(e);
+	if (!started) fail(loaded ? START : DOWNLOAD);
+};
+
+const progress = (now, total) => {
+	moved = performance.now();
+	if (!(total > 0)) return;
+	const part = Math.min(100, Math.floor(now / total * 100));
+	$('fill').style.width = `${part}%`;
+	$('bar').setAttribute('aria-valuenow', part);
+	loaded = now >= total;
+	$('stage').textContent = loaded ? 'Mise en route…' : `Chargement… ${part} %`;
+};
+
+const begin = () => {
+	if (Engine.getMissingFeatures({ threads: false }).length > 0) {
+		fail("Ce navigateur ne peut pas afficher le jeu : il lui manque WebGL 2. Mettez l'appareil et le navigateur à jour, ou essayez un autre navigateur.", false);
+		return;
+	}
+	// Une coupure en plein téléchargement ne remonte pas par startGame : Godot l'oublie dans une promesse.
+	window.addEventListener('unhandledrejection', (e) => broken(e.reason));
+	watch = setInterval(() => {
+		if (document.hidden) moved = performance.now();
+		else if (!loaded && performance.now() - moved > 45000) broken('Plus rien ne se télécharge.');
+	}, 5000);
+	const engine = new Engine(CONFIG);
+	Engine.load(CONFIG.executable, CONFIG.fileSizes[`${CONFIG.executable}.wasm`]).catch(broken);
+	engine.startGame({ onProgress: progress }).then(() => {
+		started = true;
+		clearInterval(watch);
+		if (failed) return;
+		$('load').hidden = true;
+		setTimeout(() => { tip.hidden = true; }, 20000);
+		settle();
+		if (phone) settled();
+	}, broken);
+};
+
+/** Une fois le jeu lancé : garder le jeu et la partie sur l'appareil. Rien ici n'est indispensable pour jouer. */
+const settle = () => {
+	if (framed || !window.isSecureContext) return;
+	// Certains navigateurs d'ordinateur posent une question ; un téléphone, presque jamais.
+	if ((phone || installed) && navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+	if (!('serviceWorker' in navigator)) return;
+	// sw.js n'efface l'ancienne version qu'après avoir su que la nouvelle démarre.
+	const tell = () => { if (navigator.serviceWorker.controller) navigator.serviceWorker.controller.postMessage({ started: BUILD }); };
+	navigator.serviceWorker.addEventListener('controllerchange', tell);
+	navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(tell, (e) => console.warn('Jeu hors ligne indisponible :', e));
+};
+
+const script = document.createElement('script');
+script.src = `${CONFIG.executable}.js`;
+script.onload = begin;
+script.onerror = () => broken('Moteur introuvable.');
+document.body.append(script);
+})();
+</script>
+</body>
+</html>
+
