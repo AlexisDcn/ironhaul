@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Ironhaul</title>
-<!-- Page qui porte le jeu. Modèle rempli par Godot ({"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":6958688,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4}), puis par tools/web/site.py (noms à empreinte, images, numéro de fabrication). -->
+<!-- Page qui porte le jeu. Modèle rempli par Godot ({"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":6976200,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4}), puis par tools/web/site.py (noms à empreinte, images, numéro de fabrication). -->
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="description" content="Un train blindé, un monde à traverser.">
 <meta name="theme-color" content="#14131f">
@@ -107,8 +107,8 @@ button:disabled { opacity: 0.5; }
 <script>
 'use strict';
 (() => {
-const CONFIG = {"args": [], "canvasResizePolicy": 2, "emscriptenPoolSize": 8, "ensureCrossOriginIsolationHeaders": true, "executable": "moteur-a618834b0ba6", "experimentalVK": false, "fileSizes": {"jeu-c5569ac600b7.pck": 6958688, "moteur-a618834b0ba6.wasm": 32012415}, "focusCanvas": true, "gdextensionLibs": [], "godotPoolSize": 4, "mainPack": "jeu-c5569ac600b7.pck"};
-const BUILD = 'ab788ca491b6';
+const CONFIG = {"args": [], "canvasResizePolicy": 2, "emscriptenPoolSize": 8, "ensureCrossOriginIsolationHeaders": true, "executable": "moteur-a618834b0ba6", "experimentalVK": false, "fileSizes": {"jeu-bed99db1499b.pck": 6976200, "moteur-a618834b0ba6.wasm": 32012415}, "focusCanvas": true, "gdextensionLibs": [], "godotPoolSize": 4, "mainPack": "jeu-bed99db1499b.pck"};
+const BUILD = 'eaf5551d179b';
 const $ = (id) => document.getElementById(id);
 const canvas = $('canvas');
 const sheet = $('sheet');
@@ -497,8 +497,8 @@ const begin = () => {
 /** Une fois le jeu lancé : garder le jeu et la partie sur l'appareil. Rien ici n'est indispensable pour jouer. */
 const settle = () => {
 	if (framed || !window.isSecureContext) return;
-	// Certains navigateurs d'ordinateur posent une question ; un téléphone, presque jamais.
-	if ((phone || installed) && navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+	// Firefox sur ordinateur poserait une question ; les autres décident seuls.
+	if ((phone || installed || !/firefox/i.test(navigator.userAgent)) && navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 	if (!('serviceWorker' in navigator)) return;
 	// sw.js n'efface l'ancienne version qu'après avoir su que la nouvelle démarre.
 	const tell = () => { if (navigator.serviceWorker.controller) navigator.serviceWorker.controller.postMessage({ started: BUILD }); };

@@ -2,21 +2,33 @@
 // Un seul rangement : les gros fichiers portent une empreinte dans leur nom, donc un nom ne change jamais de contenu, et plusieurs
 // versions cohabitent sans se mélanger. La page d'une version n'est rangée (version/<numéro>) qu'une fois tous ses fichiers présents.
 'use strict';
-const BUILD = 'ab788ca491b6';
-const FILES = ["moteur-a618834b0ba6.js", "moteur-a618834b0ba6.wasm", "moteur-a618834b0ba6.audio.worklet.js", "moteur-a618834b0ba6.audio.position.worklet.js", "jeu-c5569ac600b7.pck", "icon-180.png", "icon-192.png", "icon-512.png", "manifest.webmanifest"];
+const BUILD = 'eaf5551d179b';
+const FILES = ["moteur-a618834b0ba6.js", "moteur-a618834b0ba6.wasm", "moteur-a618834b0ba6.audio.worklet.js", "moteur-a618834b0ba6.audio.position.worklet.js", "jeu-bed99db1499b.pck", "icon-180.png", "icon-192.png", "icon-512.png", "manifest.webmanifest"];
 const ROOT = self.registration.scope;
 // L'adresse du dossier fait partie du nom : sur github.io, plusieurs sites partagent le même stockage.
 const STORE = `ironhaul ${ROOT}`;
 const FIXED = /^(moteur|jeu)-[0-9a-f]{12}\./;
 const PATIENCE = 3000;
+const WAIT = 25000;
 
 const page = (build) => `${ROOT}version/${build}`;
 const find = (cache, url) => cache.match(url, { ignoreVary: true });
 
+/** Pendant une mise à jour, la page ouverte demande déjà les gros fichiers à l'ancien sw.js, qui les range : attendre qu'ils arrivent
+ *  plutôt que de les télécharger une seconde fois. Sans nouvelle au bout de `WAIT`, on les demande. */
+async function awaited(cache, name, until) {
+	while (!await find(cache, ROOT + name)) {
+		if (!self.registration.active || Date.now() > until) return false;
+		await new Promise((resolve) => setTimeout(resolve, 500));
+	}
+	return true;
+}
+
 async function fill() {
 	const cache = await caches.open(STORE);
+	const until = Date.now() + WAIT;
 	for (const name of FILES) {
-		if (FIXED.test(name) && await find(cache, ROOT + name)) continue;
+		if (FIXED.test(name) && await awaited(cache, name, until)) continue;
 		const answer = await fetch(ROOT + name, { cache: FIXED.test(name) ? 'default' : 'no-cache' });
 		if (!answer.ok) throw new Error(`${name} : ${answer.status}`);
 		await cache.put(ROOT + name, answer);
