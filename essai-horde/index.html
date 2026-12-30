@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Essai de La Horde</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#14131f">
+<style>
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+html, body { position: fixed; inset: 0; margin: 0; overflow: hidden; overscroll-behavior: none; touch-action: none; background: #14131f; color: #e8e2d0;
+	font: 16px/1.4 -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-text-size-adjust: 100%; }
+canvas { display: block; outline: none; touch-action: none; }
+p, h1, table { margin: 0; }
+button { min-height: 48px; padding: 8px 14px; border: 2px solid #4b5058; border-radius: 6px; background: #2b3a4d; color: #e8e2d0; font: inherit; font-weight: 600; touch-action: manipulation; }
+button.gold { background: #d9a441; border-color: #f0c75e; color: #1b1408; font-size: 18px; min-height: 56px; }
+button.off { opacity: 0.5; }
+button:active { filter: brightness(1.2); }
+.panel { position: fixed; left: 50%; transform: translateX(-50%); width: min(94vw, 460px); max-height: 92%; overflow-y: auto; touch-action: pan-y; padding: 14px;
+	display: grid; gap: 10px; background: rgba(20, 19, 31, 0.94); border: 2px solid #4b5058; border-radius: 8px; }
+#home { bottom: 16px; }
+#result { top: 50%; transform: translate(-50%, -50%); }
+#bar { position: fixed; left: 8px; right: 8px; bottom: 16px; display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+#bar button { min-height: 44px; padding: 6px 10px; font-size: 14px; }
+h1 { font-size: 20px; line-height: 1.25; color: #f0c75e; }
+small, .dim { color: #b9b3a5; font-size: 14px; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+td, th { padding: 4px 2px; border-top: 1px solid #3a3d46; text-align: right; font-weight: 400; }
+td:first-child, th:first-child { text-align: left; }
+.good { color: #7ddc78; } .bad { color: #ff8f7f; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+textarea { width: 100%; height: 120px; background: #0f0d13; color: #e8e2d0; border: 1px solid #4b5058; font: 16px/1.3 ui-monospace, monospace; -webkit-user-select: text; user-select: text; }
+@media (orientation: landscape) and (max-height: 520px) { .panel { width: min(94vw, 640px); } #bar { bottom: 6px; } }
+</style>
+
+</head>
+<body>
+<canvas id="canvas"></canvas>
+<div id="home" class="panel">
+	<h1>Essai de La Horde</h1>
+	<p id="stage">Chargement…</p>
+	<div id="ready" hidden style="display:grid;gap:10px">
+		<p>L'essai fait marcher la foule tout seul et mesure si l'image reste fluide. Posez le téléphone et regardez.</p>
+		<button class="gold" data-go="essai">Lancer l'essai (1&nbsp;min&nbsp;30)</button>
+		<div class="pair"><button data-go="jouer">Jouer avec la foule</button><button data-go="long">Essai long, 10&nbsp;minutes</button></div>
+		<small>Avant l'essai : coupez le mode Économie d'énergie, il bride l'écran. Cette page ne lit pas et n'écrit pas vos parties d'Ironhaul.</small>
+	</div>
+</div>
+<div id="bar" hidden></div>
+<div id="result" class="panel" hidden></div>
+<script src="moteur-51a457e877.js"></script>
+<script>
+'use strict';
+(() => {
+const CONFIG = {"args": [], "canvasResizePolicy": 2, "emscriptenPoolSize": 8, "ensureCrossOriginIsolationHeaders": true, "executable": "moteur-51a457e877", "experimentalVK": false, "fileSizes": {"essai-51a457e877.pck": 39896, "moteur-51a457e877.wasm": 32012415}, "focusCanvas": true, "gdextensionLibs": [], "godotPoolSize": 4, "mainPack": "essai-51a457e877.pck"};
+const BUILD = '51a457e877';
+// Très important : aucun dossier gardé. Le moteur utiliserait sinon la même base du navigateur que les parties d'Ironhaul.
+CONFIG.persistentPaths = [];
+const $ = (id) => document.getElementById(id);
+for (const n of ['gesturestart', 'gesturechange', 'dblclick', 'contextmenu']) document.addEventListener(n, (e) => { if (e.target.tagName !== 'TEXTAREA') e.preventDefault(); }, { passive: false });
+
+let ask = () => {};
+let lock = null;
+let text = '';
+const awake = async (on) => {
+	try {
+		if (on && !lock) lock = await navigator.wakeLock.request('screen');
+		else if (!on && lock) { await lock.release(); lock = null; }
+	} catch (e) { lock = null; }
+};
+const view = (id) => { for (const k of ['home', 'bar', 'result']) $(k).hidden = k !== id; };
+const button = (label, act, off) => {
+	const b = document.createElement('button');
+	b.textContent = label;
+	if (off) b.className = 'off';
+	b.onclick = () => act(b);
+	return b;
+};
+const go = (what) => {
+	awake(true);
+	const bar = $('bar');
+	bar.replaceChildren();
+	if (what === 'jouer') {
+		for (const n of [150, 300, 500, 1000]) bar.append(button(`${n}`, (b) => { ask('nombre', `${n}`); for (const o of bar.querySelectorAll('.n')) o.classList.toggle('off', o !== b); }, n !== 300));
+		for (const b of bar.children) b.classList.add('n');
+		for (const [label, key, first] of [['Dessin', 'dessin', 1], ['Bousculade', 'bousculade', 1], ['Éclats', 'eclats', 1], ['Image allégée', 'allegee', 0]]) {
+			let on = first;
+			bar.append(button(label, (b) => { on = 1 - on; ask(key, `${on}`); b.classList.toggle('off', !on); }, !first));
+		}
+	}
+	bar.append(button(what === 'jouer' ? 'Retour' : 'Arrêter', () => {
+		for (const [key, v] of [['stop', ''], ['dessin', '1'], ['bousculade', '1'], ['eclats', '1'], ['allegee', '0']]) ask(key, v);
+		awake(false);
+		view('home');
+	}));
+	view('bar');
+	ask(what, what === 'jouer' ? '300' : '');
+	$('canvas').focus();
+};
+for (const b of document.querySelectorAll('[data-go]')) b.onclick = () => go(b.dataset.go);
+
+const line = (cells, tag) => {
+	const tr = document.createElement('tr');
+	for (const c of cells) { const t = document.createElement(tag); t.textContent = c; tr.append(t); }
+	return tr;
+};
+const fr = (n) => String(n).replace('.', ',');
+const say = (tag, words, cls) => { const e = document.createElement(tag); e.textContent = words; if (cls) e.className = cls; return e; };
+
+window.essai = {
+	ready(call) {
+		ask = (word, value) => call(word, value);
+		$('stage').hidden = true;
+		$('ready').hidden = false;
+	},
+	show(json) {
+		const r = JSON.parse(json);
+		awake(false);
+		const limit = r.capped ? 37 : 20;
+		const judged = r.scenes.filter((s) => s.count === 300);
+		const good = judged.length > 0 && judged.every((s) => s.p95 <= limit);
+		const box = $('result');
+		box.replaceChildren(say('h1', good ? 'Avec 300 infectés, l\'image reste fluide.' : 'Avec 300 infectés, l\'image saccade par moments.', good ? 'good' : 'bad'));
+		if (r.capped) box.append(say('p', 'Votre écran est bridé à 30 images par seconde. Coupez le mode Économie d\'énergie et recommencez.', 'bad'));
+		if (!r.long) box.append(say('p', r.peak === 0 ? 'La montée en nombre s\'est arrêtée dès 300.' : r.peak >= r.most ? `La montée en nombre est allée au bout : ${r.peak} infectés sans saccade.` : `La montée en nombre a tenu jusqu'à ${r.peak} infectés.`));
+		const table = document.createElement('table');
+		table.append(line(['Scène', 'Infectés', 'Images en retard'], 'th'));
+		for (const s of r.scenes) if (s.count) table.append(line([s.name, s.count, `${fr(s.late)} %`], 'td'));
+		box.append(table);
+		const nav = navigator.userAgent;
+		text = [`Essai de La Horde, version ${BUILD}, ${r.long ? 'essai long' : 'essai court'}`, `Écran ${r.size}, densité ${devicePixelRatio}, cœurs ${navigator.hardwareConcurrency || '?'}`, nav,
+			r.long ? '' : `Montée : ${r.peak} sur ${r.most}`, 'scène | infectés | médiane | 95 % | 99 % | pire | retard % | calcul ms/pas | dessin ms/pas | pas perdus | images',
+			...r.scenes.map((s) => [s.name, s.count, s.median, s.p95, s.p99, s.worst, s.late, s.rules, s.paint, s.lost, s.frames].join(' | '))].filter(Boolean).join('\n');
+		const copy = button('Copier le résultat', async (b) => {
+			try { await navigator.clipboard.writeText(text); b.textContent = 'Copié. Collez-le dans la discussion.'; } catch (e) {
+				const area = document.createElement('textarea');
+				area.value = text; area.readOnly = true;
+				b.replaceWith(area); area.focus(); area.select();
+			}
+		});
+		copy.className = 'gold';
+		const pair = document.createElement('div');
+		pair.className = 'pair';
+		pair.append(button('Recommencer', () => go(r.long ? 'long' : 'essai')), button('Retour', () => view('home')));
+		box.append(copy, pair);
+		view('result');
+		box.scrollTop = 0;
+	},
+};
+const missing = Engine.getMissingFeatures({ threads: false });
+if (missing.length) { $('stage').textContent = `Ce navigateur ne peut pas lancer l'essai : ${missing.join(', ')}`; return; }
+new Engine(CONFIG).startGame({ onProgress: (now, all) => { if (all) $('stage').textContent = `Chargement : ${Math.min(100, Math.round(100 * now / all))} %`; } })
+	.catch((e) => { $('stage').textContent = `L'essai n'a pas pu démarrer : ${e && e.message || e}`; });
+})();
+</script>
+</body>
+</html>
+
