@@ -41,24 +41,38 @@ textarea { width: 100%; height: 120px; background: #0f0d13; color: #e8e2d0; bord
 	<h1>Essai de La Horde</h1>
 	<p id="stage">Chargement…</p>
 	<div id="ready" hidden style="display:grid;gap:10px">
-		<p>L'essai fait marcher la foule tout seul et mesure si l'image reste fluide. Posez le téléphone et regardez.</p>
-		<button class="gold" data-go="essai">Lancer l'essai (1&nbsp;min&nbsp;30)</button>
+		<p>L'essai fait marcher la foule tout seul et compare plusieurs façons de la dessiner. Posez le téléphone et regardez.</p>
+		<button class="gold" data-go="essai">Lancer l'essai (2&nbsp;minutes)</button>
 		<div class="pair"><button data-go="jouer">Jouer avec la foule</button><button data-go="long">Essai long, 10&nbsp;minutes</button></div>
 		<small>Avant l'essai : coupez le mode Économie d'énergie, il bride l'écran. Cette page ne lit pas et n'écrit pas vos parties d'Ironhaul.</small>
 	</div>
 </div>
 <div id="bar" hidden></div>
 <div id="result" class="panel" hidden></div>
-<script src="moteur-51a457e877.js"></script>
+<script src="moteur-81558ff8e3.js"></script>
 <script>
 'use strict';
 (() => {
-const CONFIG = {"args": [], "canvasResizePolicy": 2, "emscriptenPoolSize": 8, "ensureCrossOriginIsolationHeaders": true, "executable": "moteur-51a457e877", "experimentalVK": false, "fileSizes": {"essai-51a457e877.pck": 39896, "moteur-51a457e877.wasm": 32012415}, "focusCanvas": true, "gdextensionLibs": [], "godotPoolSize": 4, "mainPack": "essai-51a457e877.pck"};
-const BUILD = '51a457e877';
+const CONFIG = {"args": [], "canvasResizePolicy": 2, "emscriptenPoolSize": 8, "ensureCrossOriginIsolationHeaders": true, "executable": "moteur-81558ff8e3", "experimentalVK": false, "fileSizes": {"essai-81558ff8e3.pck": 41864, "moteur-81558ff8e3.wasm": 32012415}, "focusCanvas": true, "gdextensionLibs": [], "godotPoolSize": 4, "mainPack": "essai-81558ff8e3.pck"};
+const BUILD = '81558ff8e3';
 // Très important : aucun dossier gardé. Le moteur utiliserait sinon la même base du navigateur que les parties d'Ironhaul.
 CONFIG.persistentPaths = [];
 const $ = (id) => document.getElementById(id);
 for (const n of ['gesturestart', 'gesturechange', 'dblclick', 'contextmenu']) document.addEventListener(n, (e) => { if (e.target.tagName !== 'TEXTAREA') e.preventDefault(); }, { passive: false });
+
+// Densité de l'image : le moteur relit devicePixelRatio à chaque image. Zéro rend celle de l'écran.
+const DENSITY = window.devicePixelRatio;
+let most = 0;
+Object.defineProperty(window, 'devicePixelRatio', { configurable: true, get: () => (most ? Math.min(DENSITY, most) : DENSITY) });
+// Temps total passé dans chaque image (règles, dessin et moteur) : court alors que l'image est en retard, la cause est la carte graphique.
+let spent = [];
+const native = window.requestAnimationFrame.bind(window);
+window.requestAnimationFrame = (f) => native((t) => {
+	const from = performance.now();
+	f(t);
+	spent.push(performance.now() - from);
+	if (spent.length > 5000) spent = [];
+});
 
 let ask = () => {};
 let lock = null;
@@ -84,13 +98,13 @@ const go = (what) => {
 	if (what === 'jouer') {
 		for (const n of [150, 300, 500, 1000]) bar.append(button(`${n}`, (b) => { ask('nombre', `${n}`); for (const o of bar.querySelectorAll('.n')) o.classList.toggle('off', o !== b); }, n !== 300));
 		for (const b of bar.children) b.classList.add('n');
-		for (const [label, key, first] of [['Dessin', 'dessin', 1], ['Bousculade', 'bousculade', 1], ['Éclats', 'eclats', 1], ['Image allégée', 'allegee', 0]]) {
+		for (const [label, key, first] of [['Dessin', 'dessin', 1], ['Bousculade', 'bousculade', 1], ['Éclats', 'eclats', 1], ['Image allégée', 'allegee', 1]]) {
 			let on = first;
 			bar.append(button(label, (b) => { on = 1 - on; ask(key, `${on}`); b.classList.toggle('off', !on); }, !first));
 		}
 	}
 	bar.append(button(what === 'jouer' ? 'Retour' : 'Arrêter', () => {
-		for (const [key, v] of [['stop', ''], ['dessin', '1'], ['bousculade', '1'], ['eclats', '1'], ['allegee', '0']]) ask(key, v);
+		for (const [key, v] of [['stop', ''], ['dessin', '1'], ['bousculade', '1'], ['eclats', '1'], ['allegee', '1']]) ask(key, v);
 		awake(false);
 		view('home');
 	}));
@@ -109,6 +123,13 @@ const fr = (n) => String(n).replace('.', ',');
 const say = (tag, words, cls) => { const e = document.createElement(tag); e.textContent = words; if (cls) e.className = cls; return e; };
 
 window.essai = {
+	dense(value) { most = value; },
+	mark() { spent = []; },
+	busy() {
+		const all = spent.slice(4).sort((a, b) => a - b);
+		const at = (share) => Math.round((all[Math.min(all.length - 1, Math.floor(all.length * share))] || 0) * 10) / 10;
+		return JSON.stringify({ median: at(0.5), p95: at(0.95), worst: at(1) });
+	},
 	ready(call) {
 		ask = (word, value) => call(word, value);
 		$('stage').hidden = true;
@@ -118,7 +139,7 @@ window.essai = {
 		const r = JSON.parse(json);
 		awake(false);
 		const limit = r.capped ? 37 : 20;
-		const judged = r.scenes.filter((s) => s.count === 300);
+		const judged = r.scenes.filter((s) => s.count === 300 && (r.long || s.name.includes('allégée')));
 		const good = judged.length > 0 && judged.every((s) => s.p95 <= limit);
 		const box = $('result');
 		box.replaceChildren(say('h1', good ? 'Avec 300 infectés, l\'image reste fluide.' : 'Avec 300 infectés, l\'image saccade par moments.', good ? 'good' : 'bad'));
@@ -127,11 +148,10 @@ window.essai = {
 		const table = document.createElement('table');
 		table.append(line(['Scène', 'Infectés', 'Images en retard'], 'th'));
 		for (const s of r.scenes) if (s.count) table.append(line([s.name, s.count, `${fr(s.late)} %`], 'td'));
-		box.append(table);
 		const nav = navigator.userAgent;
-		text = [`Essai de La Horde, version ${BUILD}, ${r.long ? 'essai long' : 'essai court'}`, `Écran ${r.size}, densité ${devicePixelRatio}, cœurs ${navigator.hardwareConcurrency || '?'}`, nav,
-			r.long ? '' : `Montée : ${r.peak} sur ${r.most}`, 'scène | infectés | médiane | 95 % | 99 % | pire | retard % | calcul ms/pas | dessin ms/pas | pas perdus | images',
-			...r.scenes.map((s) => [s.name, s.count, s.median, s.p95, s.p99, s.worst, s.late, s.rules, s.paint, s.lost, s.frames].join(' | '))].filter(Boolean).join('\n');
+		text = [`Essai de La Horde, version ${BUILD}, ${r.long ? 'essai long' : 'essai court'}`, `Écran ${r.size}, densité ${DENSITY}, cœurs ${navigator.hardwareConcurrency || '?'}`, nav,
+			r.long ? '' : `Montée : ${r.peak} sur ${r.most}`, 'scène | infectés | médiane | 95 % | 99 % | pire | retard % | calcul ms/pas | dessin ms/pas | pas perdus | images | travail médian, 95 %, pire | instants des retards',
+			...r.scenes.map((s) => [s.name, s.count, s.median, s.p95, s.p99, s.worst, s.late, s.rules, s.paint, s.lost, s.frames, [s.busy.median, s.busy.p95, s.busy.worst].join(' '), s.when.join(' ')].join(' | '))].filter(Boolean).join('\n');
 		const copy = button('Copier le résultat', async (b) => {
 			try { await navigator.clipboard.writeText(text); b.textContent = 'Copié. Collez-le dans la discussion.'; } catch (e) {
 				const area = document.createElement('textarea');
@@ -143,7 +163,7 @@ window.essai = {
 		const pair = document.createElement('div');
 		pair.className = 'pair';
 		pair.append(button('Recommencer', () => go(r.long ? 'long' : 'essai')), button('Retour', () => view('home')));
-		box.append(copy, pair);
+		box.append(copy, table, pair);
 		view('result');
 		box.scrollTop = 0;
 	},
