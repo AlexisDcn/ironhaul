@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Ironhaul</title>
-<!-- Page qui porte le jeu. Modèle rempli par Godot ({"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":11925220,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4}), puis par tools/web/site.py (noms à empreinte, images, numéro de fabrication). -->
+<!-- Page qui porte le jeu. Modèle rempli par Godot ({"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":12259620,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4}), puis par tools/web/site.py (noms à empreinte, images, numéro de fabrication). -->
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="description" content="Un quai, un sifflet dans la nuit, cinq façons de tenir.">
 <meta name="theme-color" content="#14131f">
@@ -107,8 +107,8 @@ button:disabled { opacity: 0.5; }
 <script>
 'use strict';
 (() => {
-const CONFIG = {"args": [], "canvasResizePolicy": 2, "emscriptenPoolSize": 8, "ensureCrossOriginIsolationHeaders": true, "executable": "moteur-a618834b0ba6", "experimentalVK": false, "fileSizes": {"jeu-9d65d4326074.pck": 11925220, "moteur-a618834b0ba6.wasm": 32012415}, "focusCanvas": true, "gdextensionLibs": [], "godotPoolSize": 4, "mainPack": "jeu-9d65d4326074.pck"};
-const BUILD = '8ca15fa9b9f4';
+const CONFIG = {"args": [], "canvasResizePolicy": 2, "emscriptenPoolSize": 8, "ensureCrossOriginIsolationHeaders": true, "executable": "moteur-a618834b0ba6", "experimentalVK": false, "fileSizes": {"jeu-f16775a49554.pck": 12259620, "moteur-a618834b0ba6.wasm": 32012415}, "focusCanvas": true, "gdextensionLibs": [], "godotPoolSize": 4, "mainPack": "jeu-f16775a49554.pck"};
+const BUILD = 'a21aff6d1b73';
 const $ = (id) => document.getElementById(id);
 const canvas = $('canvas');
 const sheet = $('sheet');
@@ -310,7 +310,20 @@ const copy = async (text) => {
 	return done;
 };
 
+// Densité de l'image : le moteur relit devicePixelRatio à chaque image. Un mode chargé (La Horde) la plafonne, zéro rend celle de l'écran.
+const DENSITY = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio');
+const sharp = () => (DENSITY && DENSITY.get ? DENSITY.get.call(window) : 1);
+let densest = 0;
+try {
+	Object.defineProperty(window, 'devicePixelRatio', { configurable: true, get: () => (densest ? Math.min(sharp(), densest) : sharp()) });
+} catch (e) { /* le navigateur garde sa finesse */ }
+
 window.ironhaul = {
+	/** Densité la plus forte permise ; 0 : celle de l'écran. */
+	dense(n) {
+		densest = n;
+	},
+
 	/** Vrai si le jeu doit passer par les fenêtres ci-dessous. */
 	touch: coarse,
 
