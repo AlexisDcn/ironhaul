@@ -2,8 +2,8 @@
 // Un seul rangement : les gros fichiers portent une empreinte dans leur nom, donc un nom ne change jamais de contenu, et plusieurs
 // versions cohabitent sans se mélanger. La page d'une version n'est rangée (version/<numéro>) qu'une fois tous ses fichiers présents.
 'use strict';
-const BUILD = 'c53a08c49001';
-const FILES = ["moteur-a618834b0ba6.js", "moteur-a618834b0ba6.wasm", "moteur-a618834b0ba6.audio.worklet.js", "moteur-a618834b0ba6.audio.position.worklet.js", "jeu-85b6da4d0452.pck", "icon-180.png", "icon-192.png", "icon-512.png", "manifest.webmanifest"];
+const BUILD = '4b6cb593b0a2';
+const FILES = ["moteur-a618834b0ba6.js", "moteur-a618834b0ba6.wasm", "moteur-a618834b0ba6.audio.worklet.js", "moteur-a618834b0ba6.audio.position.worklet.js", "jeu-1429789f2fd2.pck", "icon-180.png", "icon-192.png", "icon-512.png", "manifest.webmanifest"];
 const ROOT = self.registration.scope;
 // L'adresse du dossier fait partie du nom : sur github.io, plusieurs sites partagent le même stockage.
 const STORE = `ironhaul ${ROOT}`;
